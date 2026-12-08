@@ -1,0 +1,76 @@
+---
+- name: Final
+  hosts: all
+  become: true
+  # variables so life easier
+
+  vars:
+    repo_url: "https://github.com/BradingKentucky/F26-devops-final"
+    app_dir: /opt/url-shortener
+    image_name: url-shortener
+    image_tag: "1.0"
+    container: url-short
+    host_port: "3000"
+    container_port: "3000"
+    app_base_url: "http://localhost:3000"
+
+  tasks:
+
+    
+
+    #get depedncies
+    - name: Depend Install
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl #just in case it ain't in there
+          - git
+          - docker.io #simple distro comparred to Docker repo
+          - python3-docker
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+
+      # is it running?
+    - name: Is Docker runnng?
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+
+  # clone repos
+    - name: Clone repos
+      ansible.builtin.git:
+        repo: "{{repo_url }}"
+        dest: "{{ app_dir }}"
+        version: master
+        update: true
+        force: true
+
+    # build and run app
+    - name: buil image
+      community.docker.docker_image:
+        name: "{{ image_name }}"
+        tag: "{{ image_tag }}"
+        source: build
+        build:
+          path: "{{ app_dir }}"
+        force_source: true #makes code ship
+        state: present
+
+    - name: Start container
+      community.docker.docker_container:
+        name: "{{ container }}"
+        image: "{{ image_name }}:{{ image_tag }}"
+        state: started
+        restart_policy: unless-stopped #self explantory
+        ports:
+          - "{{ host_port}}:{{ container_port }}"
+        env:
+          NODE_ENV: production
+          PORT: "{{ container_port }}"
+          BASE_URL: "{{ app_base_url }}"
+
+
